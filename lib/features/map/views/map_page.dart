@@ -11,6 +11,8 @@ import 'package:latlong2/latlong.dart';
 import '../../../core/providers/navigation_providers.dart';
 import '../../../core/services/nominatim_service.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../dev_tools/dev_create_observation_page.dart'; // [DEV-TOOL]
+import '../../dev_tools/dev_quick_add_toggle.dart'; // [DEV-TOOL]
 import '../../observation/models/observation_model.dart';
 import '../models/saved_place_model.dart';
 import '../services/saved_place_service.dart';
@@ -309,7 +311,31 @@ class _MapPageState extends ConsumerState<MapPage> with WidgetsBindingObserver {
   void _onMapLongPress(LatLng point) {
     HapticFeedback.mediumImpact();
     setState(() => _draftPin = point);
+
+    // [DEV-TOOL] Chế độ thêm nhanh Observation: chỉ chạy khi nút
+    // DevQuickAddToggle đang BẬT (mặc định tắt) → xem dev_tools/.
+    if (ref.read(devQuickAddEnabledProvider)) {
+      _openDevCreateObservation(point);
+      return;
+    }
+
     _openDraftSheet(point);
+  }
+
+  /// [DEV-TOOL] Mở form tạo Observation tại điểm nhấn giữ.
+  Future<void> _openDevCreateObservation(LatLng point) async {
+    await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => DevCreateObservationPage(
+          latitude: point.latitude,
+          longitude: point.longitude,
+        ),
+      ),
+    );
+    if (!mounted) return;
+    // Tạo xong hoặc hủy đều bỏ ghim đỏ tạm; marker Observation mới sẽ
+    // tự hiện vì mapObservationsProvider là Stream của Firestore.
+    if (_draftPin == point) setState(() => _draftPin = null);
   }
 
   Future<void> _openDraftSheet(LatLng point) async {
@@ -658,6 +684,10 @@ class _MapPageState extends ConsumerState<MapPage> with WidgetsBindingObserver {
               children: [
                 const InterestingAreaToggle(),
                 const SizedBox(height: 12),
+                // [DEV-TOOL] Nút bật/tắt thêm nhanh Observation. Khi DEMO:
+                // comment dòng dưới đây để ẩn (không có nút thì chế độ này
+                // không bao giờ bật được).
+                const DevQuickAddToggle(),
                 FloatingActionButton(
                   heroTag: 'saved_places',
                   mini: true,

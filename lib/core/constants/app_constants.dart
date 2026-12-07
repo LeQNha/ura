@@ -53,14 +53,14 @@ class ObservationRarity {
   static String label(String value) {
     switch (value) {
       case uncommon:
-        return 'Uncommon';
+        return 'Ít gặp';
       case rare:
-        return 'Rare';
+        return 'Hiếm';
       case veryRare:
-        return 'Very Rare';
+        return 'Rất hiếm';
       case common:
       default:
-        return 'Common';
+        return 'Phổ biến';
     }
   }
 }
@@ -95,15 +95,15 @@ class DefaultCategories {
   DefaultCategories._();
 
   static const List<Map<String, String>> seed = [
-    {'icon': '🪧', 'name': 'Sign / Advertisement'},
-    {'icon': '🏛️', 'name': 'Architecture'},
-    {'icon': '🏪', 'name': 'Commercial Trace'},
-    {'icon': '🧱', 'name': 'Urban Structure'},
-    {'icon': '🏚️', 'name': 'Abandoned'},
-    {'icon': '🚪', 'name': 'Door / Window'},
-    {'icon': '🛠️', 'name': 'Infrastructure'},
-    {'icon': '✨', 'name': 'Interesting Place'},
-    {'icon': '📦', 'name': 'Other'},
+    {'icon': '🪧', 'name': 'Biển hiệu / Quảng cáo'},
+    {'icon': '🏛️', 'name': 'Kiến trúc'},
+    {'icon': '🏪', 'name': 'Dấu vết thương mại'},
+    {'icon': '🧱', 'name': 'Cấu trúc đô thị'},
+    {'icon': '🏚️', 'name': 'Bỏ hoang'},
+    {'icon': '🚪', 'name': 'Cửa / Cửa sổ'},
+    {'icon': '🛠️', 'name': 'Hạ tầng'},
+    {'icon': '✨', 'name': 'Nơi thú vị'},
+    {'icon': '📦', 'name': 'Khác'},
   ];
 }
 

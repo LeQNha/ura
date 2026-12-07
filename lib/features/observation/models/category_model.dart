@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import '../../../core/utils/category_labels.dart';
 
 /// Category entity (tài liệu 8.6) — dùng để phân loại Observation.
 ///
@@ -22,7 +23,8 @@ class CategoryModel {
   factory CategoryModel.fromMap(Map<String, dynamic> map, String id) {
     return CategoryModel(
       id: id,
-      name: map['name'] as String? ?? '',
+      // Việt hóa tên danh mục mặc định (xem category_labels.dart).
+      name: localizeCategoryName(map['name'] as String? ?? ''),
       icon: map['icon'] as String? ?? '📦',
       order: (map['order'] as num?)?.toInt() ?? 0,
     );

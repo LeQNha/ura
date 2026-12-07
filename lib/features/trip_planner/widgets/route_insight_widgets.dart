@@ -3,6 +3,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/format_utils.dart';
 import '../../../core/widgets/directions_button.dart';
 import '../../ai/models/route_ai_models.dart';
+import '../models/route_preferences.dart';
 import '../models/trip_plan.dart';
 
 /// Huy hiệu cho biết lộ trình do AI cá nhân hóa hay do bộ lập dự phòng
@@ -35,6 +36,52 @@ class AiSourceBadge extends StatelessWidget {
           Text(
             label,
             style: TextStyle(
+              color: color,
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Huy hiệu hiển thị phương tiện đã dùng để lập lộ trình.
+class TransportBadge extends StatelessWidget {
+  final TransportMode transport;
+
+  const TransportBadge({super.key, required this.transport});
+
+  IconData get _icon {
+    switch (transport) {
+      case TransportMode.walk:
+        return Icons.directions_walk;
+      case TransportMode.motorbike:
+        return Icons.two_wheeler;
+      case TransportMode.car:
+        return Icons.directions_car;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    const color = AppColors.info;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      decoration: BoxDecoration(
+        color: color.withOpacity(0.12),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: color.withOpacity(0.4)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(_icon, size: 14, color: color),
+          const SizedBox(width: 6),
+          Text(
+            transport.label,
+            style: const TextStyle(
               color: color,
               fontSize: 12,
               fontWeight: FontWeight.w600,
@@ -136,7 +183,8 @@ class TasteProfileCard extends StatelessWidget {
               children: [
                 for (final c in profile.topCategories)
                   _InsightChip(
-                    label: '${c.categoryName.isEmpty ? c.categoryId : c.categoryName}'
+                    label:
+                        '${c.categoryName.isEmpty ? c.categoryId : c.categoryName}'
                         ' ${(c.affinity * 100).round()}%',
                     color: AppColors.primary,
                   ),
@@ -217,10 +265,15 @@ class PersonalizedStopTile extends StatelessWidget {
   final int index;
   final TripStop stop;
 
+  /// Phương tiện đã chọn — quyết định chữ "đi bộ/đi xe máy/đi ô tô" và
+  /// kiểu chỉ đường khi bấm nút chỉ đường của điểm này.
+  final TransportMode transport;
+
   const PersonalizedStopTile({
     super.key,
     required this.index,
     required this.stop,
+    this.transport = TransportMode.walk,
   });
 
   Color _matchColor(int percent) {
@@ -237,7 +290,7 @@ class PersonalizedStopTile extends StatelessWidget {
 
     final subtitle = StringBuffer(
       'Cách điểm trước ${formatDistance(stop.distanceFromPreviousMeters)} '
-      '· ~${formatDuration(stop.walkingTimeFromPrevious)} đi bộ',
+      '· ~${formatDuration(stop.walkingTimeFromPrevious)} ${transport.legLabel}',
     );
     if (stop.arriveAfter != null) {
       subtitle.write(' · đến sau ~${formatDuration(stop.arriveAfter!)}');
@@ -339,6 +392,7 @@ class PersonalizedStopTile extends StatelessWidget {
             latitude: observation.latitude,
             longitude: observation.longitude,
             compact: true,
+            travelMode: transport.googleTravelMode,
           ),
         ],
       ),

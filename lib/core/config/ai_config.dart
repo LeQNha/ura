@@ -24,7 +24,7 @@
 class AiConfig {
   AiConfig._();
 
-  static const String baseUrl = 'http://192.168.1.11:8000';
+  static const String baseUrl = 'http://192.168.1.12:8000';
 
   /// API key (tùy chọn). Để chuỗi rỗng nếu server không đặt biến môi
   /// trường `AI_API_KEY`. Nếu server có đặt thì điền cùng giá trị ở đây;

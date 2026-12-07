@@ -153,7 +153,11 @@ class PersonalizedTripViewModel extends StateNotifier<PersonalizedTripState> {
           candidates: candidates,
           timeBudget: Duration(minutes: preferences.timeBudgetMinutes),
           preferredCategoryIds: preferences.categoryIds,
-          walkingSpeedKmh: preferences.pace.speedKmh,
+          walkingSpeedKmh: preferences.transport.speedKmh,
+          dwellTimePerStop: Duration(
+            minutes: kRouteDwellMinutes.round() +
+                preferences.transport.parkingMinutes,
+          ),
           maxStops: preferences.maxStops,
         );
         if (plan.isEmpty) throw noRouteMessage;

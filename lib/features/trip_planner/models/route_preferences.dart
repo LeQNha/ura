@@ -1,18 +1,61 @@
-/// Nhịp đi bộ của người dùng — quy ra tốc độ (km/h) gửi cho AI để tính
-/// thời gian di chuyển giữa các điểm.
-enum WalkingPace {
-  slow('Thong thả', 3.5),
-  normal('Vừa phải', 4.5),
-  fast('Nhanh', 5.5);
+/// Phương tiện di chuyển khi khám phá. Quyết định tốc độ di chuyển gửi
+/// cho AI, thời gian "mất thêm" mỗi điểm dừng (gửi xe/đỗ xe) và kiểu
+/// chỉ đường mở trên Google Maps.
+///
+/// Các con số là ƯỚC LƯỢNG cho đường phố nội đô (đã gồm kẹt xe, đèn đỏ,
+/// vì khoảng cách bên server là chim bay × 1.3). Muốn chỉnh cho sát thực
+/// tế thành phố của bạn thì chỉ cần sửa tại đây.
+enum TransportMode {
+  walk(
+    label: 'Đi bộ',
+    speedKmh: 4.5,
+    parkingMinutes: 0,
+    googleTravelMode: 'walking',
+    legLabel: 'đi bộ',
+  ),
+  motorbike(
+    label: 'Xe máy',
+    speedKmh: 25,
+    parkingMinutes: 2,
+    googleTravelMode: 'two-wheeler',
+    legLabel: 'đi xe máy',
+  ),
+  car(
+    label: 'Ô tô',
+    speedKmh: 28,
+    parkingMinutes: 5,
+    googleTravelMode: 'driving',
+    legLabel: 'đi ô tô',
+  );
 
-  const WalkingPace(this.label, this.speedKmh);
+  const TransportMode({
+    required this.label,
+    required this.speedKmh,
+    required this.parkingMinutes,
+    required this.googleTravelMode,
+    required this.legLabel,
+  });
 
+  /// Tên hiển thị trên nút chọn.
   final String label;
+
+  /// Tốc độ di chuyển trung bình (km/h).
   final double speedKmh;
+
+  /// Phút cộng thêm cho MỖI điểm dừng (tìm chỗ gửi xe/đỗ xe, lấy xe...).
+  final int parkingMinutes;
+
+  /// Giá trị `travelmode` của Google Maps URL API.
+  final String googleTravelMode;
+
+  /// Cụm động từ dùng trong câu: "~5 phút đi xe máy".
+  final String legLabel;
+
+  /// "~5 km/h", "~25 km/h".
+  String get speedLabel =>
+      '~${speedKmh.toStringAsFixed(speedKmh % 1 == 0 ? 0 : 1)} km/h';
 }
 
-/// Người dùng thích địa điểm hiếm hay phổ biến. [wireValue] khớp với
-/// `prefer_rarity` của server AI.
 enum RarityPreference {
   any('Không quan trọng', 'any'),
   rare('Ưu tiên hiếm', 'rare'),
@@ -24,32 +67,38 @@ enum RarityPreference {
   final String wireValue;
 }
 
-/// Toàn bộ yêu cầu RÕ RÀNG của người dùng cho 1 lần lập lộ trình.
-///
-/// Đây là phần "yêu cầu" trong "lộ trình phù hợp với yêu cầu và sở
-/// thích". Phần "sở thích ngầm" (suy ra từ bài đã đăng/đã lưu) do
-/// `buildPlanRouteRequest()` tự thu thập, không nằm ở đây.
+/// Giới hạn của thanh trượt/ô nhập. Server (ai_route_server/app/schemas.py)
+/// cho phép rộng hơn: thời gian 10–720 phút, 1–12 điểm dừng, 30 thẻ.
+const int kMinTimeBudgetMinutes = 30;
+const int kMaxTimeBudgetMinutes = 360;
+const int kTimeBudgetStepMinutes = 15;
+const int kMinStops = 1;
+const int kMaxStops = 10;
+const int kMaxRouteTags = 10;
+
+/// Toàn bộ yêu cầu người dùng nhập ở form lập lộ trình.
 class RoutePreferences {
-  /// Tổng thời gian có (đi bộ + dừng quan sát), đơn vị phút.
+  /// Tổng thời gian (di chuyển + dừng), phút.
   final int timeBudgetMinutes;
 
-  /// Danh mục người dùng chọn ưu tiên. Rỗng = không chọn (AI sẽ dựa
-  /// vào lịch sử, nếu có).
+  /// Danh mục yêu thích. Rỗng = để AI tự suy ra từ lịch sử.
   final Set<String> categoryIds;
 
-  /// Thẻ (tag) người dùng quan tâm.
+  /// Thẻ người dùng tự nhập (đã chuẩn hóa: chữ thường, '_' thay khoảng trắng).
   final Set<String> tags;
 
   final RarityPreference rarity;
-  final WalkingPace pace;
 
-  /// Số điểm dừng tối đa.
+  /// Phương tiện di chuyển.
+  final TransportMode transport;
+
+  /// Số điểm dừng tối đa (kMinStops..kMaxStops).
   final int maxStops;
 
-  /// `true` = quay về điểm xuất phát; `false` = kết thúc ở điểm cuối.
+  /// true = quay về điểm xuất phát; false = kết thúc ở điểm dừng cuối.
   final bool roundTrip;
 
-  /// `true` = ưu tiên chỗ người dùng chưa từng ghi nhận.
+  /// Ưu tiên chỗ người dùng chưa ghi nhận.
   final bool preferNewPlaces;
 
   const RoutePreferences({
@@ -57,7 +106,7 @@ class RoutePreferences {
     this.categoryIds = const <String>{},
     this.tags = const <String>{},
     this.rarity = RarityPreference.any,
-    this.pace = WalkingPace.normal,
+    this.transport = TransportMode.walk,
     this.maxStops = 6,
     this.roundTrip = true,
     this.preferNewPlaces = true,
@@ -68,7 +117,7 @@ class RoutePreferences {
     Set<String>? categoryIds,
     Set<String>? tags,
     RarityPreference? rarity,
-    WalkingPace? pace,
+    TransportMode? transport,
     int? maxStops,
     bool? roundTrip,
     bool? preferNewPlaces,
@@ -78,7 +127,7 @@ class RoutePreferences {
       categoryIds: categoryIds ?? this.categoryIds,
       tags: tags ?? this.tags,
       rarity: rarity ?? this.rarity,
-      pace: pace ?? this.pace,
+      transport: transport ?? this.transport,
       maxStops: maxStops ?? this.maxStops,
       roundTrip: roundTrip ?? this.roundTrip,
       preferNewPlaces: preferNewPlaces ?? this.preferNewPlaces,

@@ -93,8 +93,11 @@ Map<String, dynamic> buildPlanRouteRequest({
     'start': {'latitude': start.latitude, 'longitude': start.longitude},
     'round_trip': preferences.roundTrip,
     'time_budget_minutes': preferences.timeBudgetMinutes,
-    'walking_speed_kmh': preferences.pace.speedKmh,
-    'dwell_minutes': kRouteDwellMinutes,
+    // Tên trường giữ là `walking_speed_kmh` cho tương thích với server;
+    // giá trị nay là tốc độ của phương tiện đã chọn (đi bộ/xe máy/ô tô).
+    'walking_speed_kmh': preferences.transport.speedKmh,
+    // Thời gian dừng mỗi điểm = thời gian quan sát + thời gian gửi/đỗ xe.
+    'dwell_minutes': kRouteDwellMinutes + preferences.transport.parkingMinutes,
     'max_stops': preferences.maxStops,
     'preferences': {
       'category_ids': preferences.categoryIds.toList(),
@@ -109,6 +112,32 @@ Map<String, dynamic> buildPlanRouteRequest({
     'candidates': nearby.map(_candidateJson).toList(),
     'strategy': 'personalized',
   };
+}
+
+/// Chuẩn hóa thẻ người dùng gõ vào — GIỐNG HỆT cách lúc đăng bài
+/// (create_observation_viewmodel.addTag) và bên server (normalize_tag):
+/// bỏ '#', cắt khoảng trắng, chữ thường, khoảng trắng giữa → '_'.
+/// Nhờ vậy thẻ gõ ở đây mới khớp được với thẻ đã lưu trên bài đăng.
+String normalizeTagInput(String raw) {
+  var t = raw.trim().toLowerCase();
+  while (t.startsWith('#')) {
+    t = t.substring(1).trim();
+  }
+  return t.replaceAll(RegExp(r'\s+'), '_');
+}
+
+/// Đếm mỗi thẻ đang được bao nhiêu địa điểm dùng — để form gợi ý khi
+/// người dùng gõ và cảnh báo thẻ chưa có địa điểm nào.
+Map<String, int> tagUsageCounts(List<ObservationModel> observations) {
+  final counts = <String, int>{};
+  for (final o in observations) {
+    for (final raw in o.tags) {
+      final tag = normalizeTagInput(raw);
+      if (tag.isEmpty) continue;
+      counts[tag] = (counts[tag] ?? 0) + 1;
+    }
+  }
+  return counts;
 }
 
 /// Gợi ý các thẻ phổ biến nhất trong [observations] để người dùng bấm
@@ -130,8 +159,7 @@ List<String> suggestTags(List<ObservationModel> observations, {int limit = 8}) {
   return entries.take(limit).map((e) => e.key).toList();
 }
 
-Duration _minutes(double minutes) =>
-    Duration(seconds: (minutes * 60).round());
+Duration _minutes(double minutes) => Duration(seconds: (minutes * 60).round());
 
 /// Đổi kết quả của server AI thành [TripPlan] (giữ lại độ phù hợp, lý do
 /// và thời điểm dự kiến đến của từng điểm dừng).

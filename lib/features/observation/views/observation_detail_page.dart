@@ -21,14 +21,14 @@ import '../widgets/rarity_badge.dart';
 import 'edit_observation_page.dart';
 
 /// Observation Detail — layout: Photo Gallery → Title → Category/Rarity →
-/// Description → Then&Now → Thông tin (vị trí/thời gian) → Like/Comment/
-/// Save → Contributor.
+/// Description → Then&Now → Thông tin (vị trí/thời gian) → Contributor.
+/// Like/Comment/Save nằm trong nút nổi góc phải-dưới (bung ra khi bấm).
 ///
 /// Bản nâng cấp giao diện:
 /// - Gallery có scrim trên/dưới (nút luôn đọc được), bộ đếm ảnh "1/3",
 ///   nội dung là 1 "tờ giấy" bo góc trượt đè lên mép ảnh.
 /// - Thông tin vị trí/thời gian gom vào 1 thẻ với icon trong khối màu.
-/// - Hàng Like/Comment/Save là 1 thanh pill; Contributor là 1 thẻ.
+/// - Like/Comment/Save là nút nổi bung ra; Contributor là 1 thẻ.
 /// - Then & Now là thẻ nổi bật thay vì 1 nút viền thường.
 /// Toàn bộ logic (like/bookmark/follow/xóa/sửa/báo cáo) giữ nguyên.
 class ObservationDetailPage extends ConsumerWidget {
@@ -120,7 +120,7 @@ class _DetailContentState extends ConsumerState<_DetailContent> {
     final currentUser = ref.watch(currentUserProvider).valueOrNull;
     final isOwner = currentUser?.id == observation.creatorId;
 
-    return CustomScrollView(
+    final scroll = CustomScrollView(
       slivers: [
         SliverAppBar(
           pinned: true,
@@ -253,14 +253,20 @@ class _DetailContentState extends ConsumerState<_DetailContent> {
                   ),
                 ),
                 const SizedBox(height: 18),
-                _ActionRow(observation: observation),
-                const SizedBox(height: 18),
                 _ContributorRow(observation: observation),
                 SizedBox(height: MediaQuery.of(context).padding.bottom),
               ],
             ),
           ),
         ),
+      ],
+    );
+
+    // Nút tương tác cộng đồng nổi ở góc phải-dưới, đè lên nội dung.
+    return Stack(
+      children: [
+        Positioned.fill(child: scroll),
+        Positioned.fill(child: _CommunityFab(observation: observation)),
       ],
     );
   }
@@ -830,18 +836,51 @@ class _MenuTile extends StatelessWidget {
   }
 }
 
-class _ActionRow extends ConsumerStatefulWidget {
+/// Nút nổi "Tương tác" — bấm để bung ra 3 nút nhỏ: Thích, Bình luận, Lưu.
+/// Có lớp phủ mờ phía sau khi đang mở (bấm ra ngoài để đóng). Logic
+/// like/bookmark/comment giữ nguyên như thanh tương tác cũ.
+class _CommunityFab extends ConsumerStatefulWidget {
   final ObservationModel observation;
 
-  const _ActionRow({required this.observation});
+  const _CommunityFab({required this.observation});
 
   @override
-  ConsumerState<_ActionRow> createState() => _ActionRowState();
+  ConsumerState<_CommunityFab> createState() => _CommunityFabState();
 }
 
-class _ActionRowState extends ConsumerState<_ActionRow> {
+class _CommunityFabState extends ConsumerState<_CommunityFab>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _ctrl;
+  bool _open = false;
   bool _liking = false;
   bool _bookmarking = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _ctrl = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 260),
+      reverseDuration: const Duration(milliseconds: 180),
+    );
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  void _toggle() {
+    setState(() => _open = !_open);
+    _open ? _ctrl.forward() : _ctrl.reverse();
+  }
+
+  void _close() {
+    if (!_open) return;
+    setState(() => _open = false);
+    _ctrl.reverse();
+  }
 
   Future<void> _toggleLike() async {
     final currentUser = ref.read(currentUserProvider).valueOrNull;
@@ -881,86 +920,199 @@ class _ActionRowState extends ConsumerState<_ActionRow> {
     }
   }
 
+  /// Animation lệch pha cho từng nút: nút gần FAB chính (index 0) hiện
+  /// trước, nút xa nhất hiện sau.
+  Animation<double> _stagger(int index) {
+    final start = index * 0.14;
+    return CurvedAnimation(
+      parent: _ctrl,
+      curve: Interval(start, (start + 0.6).clamp(0.0, 1.0).toDouble(),
+          curve: Curves.easeOutCubic),
+      reverseCurve: Curves.easeIn,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final isLikedAsync = ref.watch(isLikedProvider(widget.observation.id));
-    final isLiked = isLikedAsync.valueOrNull ?? false;
-    final isBookmarkedAsync =
-        ref.watch(isBookmarkedProvider(widget.observation.id));
-    final isBookmarked = isBookmarkedAsync.valueOrNull ?? false;
+    final observation = widget.observation;
+    final isLiked =
+        ref.watch(isLikedProvider(observation.id)).valueOrNull ?? false;
+    final isBookmarked =
+        ref.watch(isBookmarkedProvider(observation.id)).valueOrNull ?? false;
+    final bottom = MediaQuery.of(context).padding.bottom + 20;
 
-    return _SurfaceCard(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-      child: Row(
-        children: [
-          _ActionButton(
-            icon: isLiked
-                ? Icons.favorite_rounded
-                : Icons.favorite_border_rounded,
-            label: '${widget.observation.likeCount}',
-            color: isLiked ? AppColors.error : null,
-            onTap: _toggleLike,
+    return Stack(
+      children: [
+        // Lớp phủ mờ — chỉ nhận chạm khi menu đang mở.
+        AnimatedBuilder(
+          animation: _ctrl,
+          builder: (context, _) {
+            return IgnorePointer(
+              ignoring: _ctrl.isDismissed,
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: _close,
+                child: ColoredBox(
+                  color: Colors.black.withOpacity(0.32 * _ctrl.value),
+                ),
+              ),
+            );
+          },
+        ),
+        Positioned(
+          right: 18,
+          bottom: bottom,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              // Từ trên xuống: Thích, Bình luận, Lưu.
+              _FabAction(
+                animation: _stagger(2),
+                icon: isLiked
+                    ? Icons.favorite_rounded
+                    : Icons.favorite_border_rounded,
+                label: 'Thích · ${observation.likeCount}',
+                color: isLiked ? AppColors.error : null,
+                active: isLiked,
+                enabled: _open,
+                onTap: _toggleLike,
+              ),
+              _FabAction(
+                animation: _stagger(1),
+                icon: Icons.chat_bubble_outline_rounded,
+                label: 'Bình luận · ${observation.commentCount}',
+                enabled: _open,
+                onTap: () {
+                  _close();
+                  showCommentsBottomSheet(
+                    context,
+                    observationId: observation.id,
+                  );
+                },
+              ),
+              _FabAction(
+                animation: _stagger(0),
+                icon: isBookmarked
+                    ? Icons.bookmark_rounded
+                    : Icons.bookmark_border_rounded,
+                label: isBookmarked ? 'Đã lưu' : 'Lưu',
+                color: isBookmarked ? AppColors.primary : null,
+                active: isBookmarked,
+                enabled: _open,
+                onTap: _toggleBookmark,
+              ),
+              const SizedBox(height: 4),
+              FloatingActionButton(
+                heroTag: 'detail_community_fab',
+                onPressed: _toggle,
+                tooltip: _open ? 'Đóng' : 'Tương tác',
+                child: AnimatedRotation(
+                  turns: _open ? 0.125 : 0,
+                  duration: const Duration(milliseconds: 220),
+                  child: const Icon(Icons.group_outlined, size: 30),
+                ),
+              ),
+            ],
           ),
-          const SizedBox(width: 4),
-          _ActionButton(
-            icon: Icons.chat_bubble_outline_rounded,
-            label: '${widget.observation.commentCount}',
-            onTap: () => showCommentsBottomSheet(
-              context,
-              observationId: widget.observation.id,
-            ),
-          ),
-          const Spacer(),
-          _ActionButton(
-            icon: isBookmarked
-                ? Icons.bookmark_rounded
-                : Icons.bookmark_border_rounded,
-            label: isBookmarked ? 'Đã lưu' : 'Lưu',
-            color: isBookmarked ? AppColors.primary : null,
-            onTap: _toggleBookmark,
-          ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
 
-class _ActionButton extends StatelessWidget {
+/// 1 nút nhỏ trong menu bung ra: nhãn dạng pill bên trái + nút tròn bên phải.
+class _FabAction extends StatelessWidget {
+  final Animation<double> animation;
   final IconData icon;
   final String label;
   final Color? color;
+  final bool active;
+  final bool enabled;
   final VoidCallback onTap;
 
-  const _ActionButton({
+  const _FabAction({
+    required this.animation,
     required this.icon,
     required this.label,
     required this.onTap,
+    required this.enabled,
     this.color,
+    this.active = false,
   });
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final brightness = theme.brightness;
+    final surface = AppColors.surfaceOf(brightness);
     final tint = color ?? theme.textTheme.bodyMedium?.color;
 
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(16),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-        child: Row(
-          children: [
-            Icon(icon, size: 22, color: tint),
-            const SizedBox(width: 7),
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: 13.5,
-                fontWeight: FontWeight.w700,
-                color: tint,
+    return SizeTransition(
+      sizeFactor: animation,
+      axisAlignment: 1,
+      child: FadeTransition(
+        opacity: animation,
+        child: ScaleTransition(
+          scale: animation,
+          alignment: Alignment.centerRight,
+          child: IgnorePointer(
+            ignoring: !enabled,
+            child: Padding(
+              padding: const EdgeInsets.only(bottom: 12, right: 4),
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: onTap,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 7),
+                      decoration: BoxDecoration(
+                        color: surface,
+                        borderRadius: BorderRadius.circular(20),
+                        boxShadow: AppColors.neutralShadow(
+                          opacity: 0.16,
+                          blur: 10,
+                          offset: const Offset(0, 3),
+                        ),
+                      ),
+                      child: Text(
+                        label,
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700,
+                          color: tint,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Container(
+                      width: 48,
+                      height: 48,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: surface,
+                        border: Border.all(
+                          color: active
+                              ? (color ?? AppColors.primary).withOpacity(0.5)
+                              : AppColors.borderOf(brightness),
+                          width: active ? 1.6 : 1,
+                        ),
+                        boxShadow: AppColors.neutralShadow(
+                          opacity: 0.2,
+                          blur: 12,
+                          offset: const Offset(0, 4),
+                        ),
+                      ),
+                      child: Icon(icon, size: 22, color: tint),
+                    ),
+                  ],
+                ),
               ),
             ),
-          ],
+          ),
         ),
       ),
     );

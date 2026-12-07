@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_map_marker_cluster/flutter_map_marker_cluster.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -11,12 +12,16 @@ import '../../../core/providers/navigation_providers.dart';
 import '../../../core/services/nominatim_service.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../observation/models/observation_model.dart';
+import '../models/saved_place_model.dart';
+import '../services/saved_place_service.dart';
 import '../viewmodels/map_viewmodel.dart';
 import '../widgets/address_search_sheet.dart';
 import '../widgets/map_filter_sheet.dart';
 import '../widgets/map_markers.dart';
 import '../widgets/map_search_bar.dart';
 import '../widgets/observation_preview_card.dart';
+import '../widgets/saved_place_markers.dart';
+import '../widgets/saved_place_sheet.dart';
 import '../../ai/widgets/interesting_area_layer.dart';
 import '../widgets/island_labels_layer.dart';
 
@@ -71,6 +76,10 @@ class _MapPageState extends ConsumerState<MapPage> with WidgetsBindingObserver {
   // đồ tới, không liên quan gì đến dữ liệu Observation.
   LatLng? _searchedLocation;
   String? _searchedLocationLabel;
+
+  /// Ghim ĐỎ tạm thời khi nhấn giữ bản đồ (chưa lưu). Mất khi đã lưu/xóa,
+  /// hoặc khi người dùng chạm vào chỗ khác trên bản đồ.
+  LatLng? _draftPin;
 
   /// Tab Bản đồ có đang được hiển thị không. `HomeShellPage` dùng
   /// IndexedStack nên cả 3 tab đều "sống" cùng lúc; nếu không kiểm tra thì
@@ -281,6 +290,61 @@ class _MapPageState extends ConsumerState<MapPage> with WidgetsBindingObserver {
     });
   }
 
+  // ---------------------------------------------------------------
+  // Ghim địa điểm cá nhân (nhấn giữ bản đồ). Ghim KHÔNG tạo Observation:
+  // việc tạo Observation vẫn chỉ thực hiện tại vị trí thật của người dùng.
+  // ---------------------------------------------------------------
+
+  double? _distanceTo(LatLng point) {
+    final me = _userLocation;
+    if (me == null) return null;
+    return Geolocator.distanceBetween(
+      me.latitude,
+      me.longitude,
+      point.latitude,
+      point.longitude,
+    );
+  }
+
+  void _onMapLongPress(LatLng point) {
+    HapticFeedback.mediumImpact();
+    setState(() => _draftPin = point);
+    _openDraftSheet(point);
+  }
+
+  Future<void> _openDraftSheet(LatLng point) async {
+    final done = await showSavePlaceSheet(
+      context,
+      point: point,
+      distanceMeters: _distanceTo(point),
+    );
+    if (!mounted) return;
+    // Đã lưu → ghim đỏ tạm nhường chỗ cho ghim đã lưu.
+    if (done == true && _draftPin == point) {
+      setState(() => _draftPin = null);
+    }
+  }
+
+  void _openSavedPlace(SavedPlaceModel place) {
+    final point = LatLng(place.latitude, place.longitude);
+    showSavePlaceSheet(
+      context,
+      point: point,
+      existing: place,
+      distanceMeters: _distanceTo(point),
+    );
+  }
+
+  void _openSavedPlacesList() {
+    showSavedPlacesListSheet(
+      context,
+      onSelect: (place) {
+        _safeMove(LatLng(place.latitude, place.longitude), 17);
+        _openSavedPlace(place);
+      },
+    );
+  }
+
   void _showPreview(ObservationModel observation) {
     double? distance;
     if (_userLocation != null) {
@@ -322,6 +386,8 @@ class _MapPageState extends ConsumerState<MapPage> with WidgetsBindingObserver {
 
     final observations = ref.watch(filteredMapObservationsProvider);
     final filter = ref.watch(mapFilterProvider);
+    final savedPlaces =
+        ref.watch(savedPlacesProvider).valueOrNull ?? const <SavedPlaceModel>[];
 
     _centerOnDataIfNeeded(observations);
 
@@ -335,6 +401,12 @@ class _MapPageState extends ConsumerState<MapPage> with WidgetsBindingObserver {
               initialZoom: _fallbackZoom,
               minZoom: 3,
               maxZoom: 19,
+              // Nhấn giữ → thả ghim đỏ + mở bảng ghim địa điểm.
+              onLongPress: (tapPosition, point) => _onMapLongPress(point),
+              // Chạm vào chỗ khác → bỏ ghim đỏ tạm (nếu có).
+              onTap: (tapPosition, point) {
+                if (_draftPin != null) setState(() => _draftPin = null);
+              },
               // Người dùng tự kéo/zoom bản đồ → ngừng bám theo vị trí, để
               // không giằng co với thao tác của họ.
               // onPositionChanged: (_, hasGesture) {
@@ -430,6 +502,36 @@ class _MapPageState extends ConsumerState<MapPage> with WidgetsBindingObserver {
                     width: 36,
                     height: 36,
                     child: const _SearchedLocationPin(),
+                  ),
+                ]),
+              // Ghim cá nhân đã lưu (không gom cụm; mũi ghim chạm đúng tọa độ).
+              if (savedPlaces.isNotEmpty)
+                MarkerLayer(
+                  markers: savedPlaces.map((place) {
+                    return Marker(
+                      point: LatLng(place.latitude, place.longitude),
+                      width: 46,
+                      height: 46,
+                      alignment: Alignment.topCenter,
+                      child: GestureDetector(
+                        onTap: () => _openSavedPlace(place),
+                        child: SavedPlacePin(type: place.type),
+                      ),
+                    );
+                  }).toList(),
+                ),
+              // Ghim đỏ tạm khi vừa nhấn giữ — chạm vào để mở lại bảng ghim.
+              if (_draftPin != null)
+                MarkerLayer(markers: [
+                  Marker(
+                    point: _draftPin!,
+                    width: 48,
+                    height: 48,
+                    alignment: Alignment.topCenter,
+                    child: GestureDetector(
+                      onTap: () => _openDraftSheet(_draftPin!),
+                      child: const DraftPin(),
+                    ),
                   ),
                 ]),
               IslandLabelsLayer(zoom: _mapZoom),
@@ -555,6 +657,20 @@ class _MapPageState extends ConsumerState<MapPage> with WidgetsBindingObserver {
             child: Column(
               children: [
                 const InterestingAreaToggle(),
+                const SizedBox(height: 12),
+                FloatingActionButton(
+                  heroTag: 'saved_places',
+                  mini: true,
+                  backgroundColor: AppColors.surfaceLight,
+                  foregroundColor: AppColors.primaryDark,
+                  tooltip: 'Địa điểm đã ghim',
+                  onPressed: _openSavedPlacesList,
+                  child: Badge(
+                    isLabelVisible: savedPlaces.isNotEmpty,
+                    label: Text('${savedPlaces.length}'),
+                    child: const Icon(Icons.push_pin_rounded),
+                  ),
+                ),
                 const SizedBox(height: 12),
                 FloatingActionButton(
                   heroTag: 'my_location',

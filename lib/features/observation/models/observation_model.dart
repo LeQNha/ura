@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../../../core/constants/app_constants.dart';
+import '../../../core/utils/category_labels.dart';
 
 /// Observation entity — đúng theo field đã chốt ở tài liệu 8.17, cộng
 /// thêm vài field DENORMALIZED (creatorUsername, creatorAvatarUrl,
@@ -89,7 +90,8 @@ class ObservationModel {
       description: map['description'] as String?,
       photos: List<String>.from(map['photos'] as List? ?? []),
       categoryId: map['categoryId'] as String? ?? '',
-      categoryName: map['categoryName'] as String? ?? '',
+      // Việt hóa tên danh mục đã lưu (denormalized) — xem category_labels.dart.
+      categoryName: localizeCategoryName(map['categoryName'] as String? ?? ''),
       categoryIcon: map['categoryIcon'] as String? ?? '📦',
       tags: List<String>.from(map['tags'] as List? ?? []),
       latitude: (map['latitude'] as num?)?.toDouble() ?? 0,

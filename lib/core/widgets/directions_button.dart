@@ -14,11 +14,16 @@ class DirectionsButton extends StatelessWidget {
   final double longitude;
   final bool compact;
 
+  /// Kiểu di chuyển gửi cho Google Maps: 'walking' (mặc định), 'driving',
+  /// 'two-wheeler' (xe máy), 'bicycling', 'transit'.
+  final String travelMode;
+
   const DirectionsButton({
     super.key,
     required this.latitude,
     required this.longitude,
     this.compact = false,
+    this.travelMode = 'walking',
   });
 
   @override
@@ -27,6 +32,7 @@ class DirectionsButton extends StatelessWidget {
           context,
           latitude: latitude,
           longitude: longitude,
+          travelMode: travelMode,
         );
 
     if (compact) {

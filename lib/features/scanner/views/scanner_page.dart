@@ -22,7 +22,7 @@ import '../widgets/scanner_math.dart';
 const _scannerTabIndex = 2;
 
 /// Bán kính quét mặc định và các mốc cho user chọn.
-const _radiusOptions = [200.0, 500.0, 1000.0];
+const _radiusOptions = [500.0, 1500.0, 3000.0, 5000.0];
 
 /// Nửa góc nhìn (FOV) coi là "trong khung hình camera" — ước lượng đơn
 /// giản (đa số camera sau của điện thoại có FOV ngang thực tế

@@ -15,18 +15,33 @@ library;
 
 /// Khóa: tên tiếng Anh viết thường, bỏ khoảng trắng quanh dấu '/'.
 const Map<String, String> _viByEnglishName = {
-  'sign/advertisement': 'Biển hiệu / Quảng cáo',
+  // Bộ danh mục đang dùng trên Firestore
   'architecture': 'Kiến trúc',
+  'forgotten place': 'Nơi bị lãng quên',
+  'urban trace': 'Dấu vết đô thị',
+  'infrastructure': 'Hạ tầng',
+  'cultural & historical': 'Văn hóa & Lịch sử',
+  'street art': 'Nghệ thuật đường phố',
+  'local life': 'Đời sống địa phương',
+  'hidden nature': 'Thiên nhiên ẩn mình',
+  'scenic & atmospheric': 'Cảnh quan & Không khí',
+  'interesting place': 'Nơi thú vị',
+  'other': 'Khác',
+  // Bộ danh mục seed cũ (phòng khi còn bài đăng cũ mang các tên này)
+  'sign/advertisement': 'Biển hiệu / Quảng cáo',
   'commercial trace': 'Dấu vết thương mại',
   'urban structure': 'Cấu trúc đô thị',
   'abandoned': 'Bỏ hoang',
   'door/window': 'Cửa / Cửa sổ',
-  'infrastructure': 'Hạ tầng',
-  'interesting place': 'Nơi thú vị',
-  'other': 'Khác',
 };
 
 String localizeCategoryName(String name) {
-  final key = name.trim().toLowerCase().replaceAll(RegExp(r'\s*/\s*'), '/');
+  final key = name
+      .trim()
+      .toLowerCase()
+      .replaceAll(RegExp(r'\s*/\s*'), '/')
+      .replaceAll(RegExp(r'\s+and\s+'), ' & ')
+      .replaceAll(RegExp(r'\s*&\s*'), ' & ')
+      .replaceAll(RegExp(r'\s+'), ' ');
   return _viByEnglishName[key] ?? name;
 }

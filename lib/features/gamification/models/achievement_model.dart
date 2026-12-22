@@ -10,6 +10,9 @@ class AchievementConditionType {
   static const String expeditionCount = 'expeditionCount';
   static const String rarityFound = 'rarityFound';
   static const String totalDistance = 'totalDistance';
+
+  /// Số địa điểm đã bấm "Đã đến" (check-in).
+  static const String visitCount = 'visitCount';
 }
 
 /// Achievement entity — điều kiện mở khóa được biểu diễn đơn giản bằng
@@ -70,6 +73,7 @@ class AchievementModel {
     required int expeditionCount,
     required String bestRarityFound,
     required double totalDistanceMeters,
+    int visitCount = 0,
   }) {
     switch (conditionType) {
       case AchievementConditionType.observationCount:
@@ -80,6 +84,8 @@ class AchievementModel {
         return rarityRank(bestRarityFound) >= conditionValue;
       case AchievementConditionType.totalDistance:
         return totalDistanceMeters >= conditionValue;
+      case AchievementConditionType.visitCount:
+        return visitCount >= conditionValue;
       default:
         return false;
     }

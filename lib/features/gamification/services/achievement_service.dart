@@ -27,13 +27,23 @@ class AchievementService {
   /// Ghi danh sách Achievement mặc định vào Firestore — cùng cách làm
   /// với CategoryService.seedDefaultCategories() (chỉ nên gọi khi
   /// collection đang trống).
+  /// Seed Achievement mặc định. Chỉ thêm những cái CHƯA có (so theo tên),
+  /// nên gọi lại nhiều lần cũng không bị trùng — dùng được cả khi
+  /// collection đã có dữ liệu cũ và ta vừa bổ sung Achievement mới
+  /// (ví dụ nhóm "Đã đến").
   Future<void> seedDefaultAchievements() async {
+    final existing = await _achievementsRef.get();
+    final existingNames =
+        existing.docs.map((d) => d.data()['name'] as String?).toSet();
+
     final batch = _firestore.batch();
+    var added = 0;
     for (final item in DefaultAchievements.seed) {
-      final docRef = _achievementsRef.doc();
-      batch.set(docRef, item);
+      if (existingNames.contains(item['name'])) continue;
+      batch.set(_achievementsRef.doc(), item);
+      added++;
     }
-    await batch.commit();
+    if (added > 0) await batch.commit();
   }
 
   /// Tạo 1 Achievement đơn lẻ — dùng ở Admin Dashboard (Phase 7).

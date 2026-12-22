@@ -37,6 +37,10 @@ class UserModel {
   /// Achievement dạng "đi bộ tổng X km".
   final double totalDistanceMeters;
 
+  /// Số địa điểm đã check-in "Đã đến" — dùng cho Achievement dạng
+  /// "đến tận nơi X địa điểm".
+  final int visitCount;
+
   /// Rarity cao nhất từng tìm được (Phase 5) — dùng cho Achievement
   /// dạng "tìm được 1 phát hiện Rare trở lên".
   final String bestRarityFound;
@@ -60,6 +64,7 @@ class UserModel {
     required this.updatedAt,
     this.unlockedAchievementIds = const [],
     this.totalDistanceMeters = 0,
+    this.visitCount = 0,
     this.bestRarityFound = 'common',
   });
 
@@ -103,6 +108,7 @@ class UserModel {
           List<String>.from(map['unlockedAchievementIds'] as List? ?? []),
       totalDistanceMeters:
           (map['totalDistanceMeters'] as num?)?.toDouble() ?? 0,
+      visitCount: (map['visitCount'] as num?)?.toInt() ?? 0,
       bestRarityFound: map['bestRarityFound'] as String? ?? 'common',
     );
   }
@@ -130,6 +136,7 @@ class UserModel {
       'updatedAt': Timestamp.fromDate(updatedAt),
       'unlockedAchievementIds': unlockedAchievementIds,
       'totalDistanceMeters': totalDistanceMeters,
+      'visitCount': visitCount,
       'bestRarityFound': bestRarityFound,
     };
   }
@@ -150,6 +157,7 @@ class UserModel {
     DateTime? updatedAt,
     List<String>? unlockedAchievementIds,
     double? totalDistanceMeters,
+    int? visitCount,
     String? bestRarityFound,
   }) {
     return UserModel(
@@ -172,6 +180,7 @@ class UserModel {
       unlockedAchievementIds:
           unlockedAchievementIds ?? this.unlockedAchievementIds,
       totalDistanceMeters: totalDistanceMeters ?? this.totalDistanceMeters,
+      visitCount: visitCount ?? this.visitCount,
       bestRarityFound: bestRarityFound ?? this.bestRarityFound,
     );
   }

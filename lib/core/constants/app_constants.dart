@@ -80,6 +80,19 @@ class AppConstants {
   static const int maxPhotosPerObservation = 6;
   static const int titleMaxLength = 80;
   static const int descriptionMaxLength = 1000;
+
+  // Check-in "Đã đến" (gamification)
+  /// XP cơ bản cho mỗi lần check-in "Đã đến" (cộng thêm theo độ hiếm,
+  /// xem GamificationRepository.visitXpFor).
+  static const int visitBaseXp = 5;
+
+  /// Bán kính (mét) tính từ Observation mà người dùng phải ở trong đó
+  /// mới check-in được.
+  static const double visitRadiusMeters = 150;
+
+  /// `true`: bắt buộc ở gần mới check-in được (chống bấm bừa lấy XP).
+  /// Đặt `false` khi test trong nhà / trên emulator.
+  static const bool requireProximityForVisit = true;
 }
 
 /// Danh sách Category mặc định, đúng theo ví dụ ở tài liệu (8.6).
@@ -160,6 +173,30 @@ class DefaultAchievements {
       'xpReward': 100,
       'conditionType': 'rarityFound',
       'conditionValue': 3,
+    },
+    {
+      'name': 'Dấu chân đầu tiên',
+      'description': 'Đến tận nơi 1 địa điểm do người khác phát hiện',
+      'icon': '👣',
+      'xpReward': 15,
+      'conditionType': 'visitCount',
+      'conditionValue': 1,
+    },
+    {
+      'name': 'Người đi thực địa',
+      'description': 'Đến tận nơi 10 địa điểm',
+      'icon': '🧭',
+      'xpReward': 50,
+      'conditionType': 'visitCount',
+      'conditionValue': 10,
+    },
+    {
+      'name': 'Lữ khách đô thị',
+      'description': 'Đến tận nơi 30 địa điểm',
+      'icon': '🗺️',
+      'xpReward': 120,
+      'conditionType': 'visitCount',
+      'conditionValue': 30,
     },
   ];
 }

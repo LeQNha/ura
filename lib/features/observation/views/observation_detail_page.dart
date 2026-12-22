@@ -12,6 +12,7 @@ import '../../community/providers/community_providers.dart';
 import '../../community/repositories/community_repository.dart';
 import '../../community/widgets/comments_bottom_sheet.dart';
 import '../../community/widgets/report_dialog.dart';
+import '../../gamification/widgets/visit_check_in_button.dart';
 import '../../then_and_now/views/then_and_now_page.dart';
 import '../models/observation_model.dart';
 import '../repositories/observation_repository.dart';
@@ -249,6 +250,14 @@ class _DetailContentState extends ConsumerState<_DetailContent> {
                         latitude: observation.latitude,
                         longitude: observation.longitude,
                       ),
+                      // Check-in "Đã đến" (gamification) — tự ẩn với chủ
+                      // Observation. Cần SizedBox riêng để không tạo
+                      // khoảng trống thừa khi nút bị ẩn.
+                      if (currentUser != null &&
+                          currentUser.id != observation.creatorId) ...[
+                        const SizedBox(height: 10),
+                        VisitCheckInButton(observation: observation),
+                      ],
                     ],
                   ),
                 ),

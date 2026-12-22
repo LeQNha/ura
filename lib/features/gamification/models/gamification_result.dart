@@ -9,10 +9,14 @@ class GamificationResult {
   final bool leveledUp;
   final List<AchievementModel> newlyUnlocked;
 
+  /// Tổng XP vừa nhận ở lần này (gồm cả XP thưởng từ Achievement mở khóa).
+  final int xpGained;
+
   const GamificationResult({
     required this.xp,
     required this.level,
     this.leveledUp = false,
     this.newlyUnlocked = const [],
+    this.xpGained = 0,
   });
 }

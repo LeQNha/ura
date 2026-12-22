@@ -76,10 +76,103 @@ class GamificationRepository {
         'bestRarityFound': newBestRarity,
         'totalDistanceMeters':
             (data['totalDistanceMeters'] as num?)?.toDouble() ?? 0,
+        'visitCount': (data['visitCount'] as num?)?.toInt() ?? 0,
       };
     });
 
-    return _checkAchievementsAndFinalize(userId, stats);
+    return _checkAchievementsAndFinalize(userId, stats, xpGained: xpGain);
+  }
+
+  // ---------------------------------------------------------------------
+  // Check-in "Đã đến"
+  // ---------------------------------------------------------------------
+
+  CollectionReference<Map<String, dynamic>> _visitsRef(String userId) =>
+      _userRef(userId).collection('visits');
+
+  /// `true` nếu [userId] đã check-in Observation này.
+  Stream<bool> watchIsVisited(String userId, String observationId) {
+    return _visitsRef(userId)
+        .doc(observationId)
+        .snapshots()
+        .map((doc) => doc.exists);
+  }
+
+  /// XP nhận được khi check-in một Observation có độ hiếm [rarity].
+  /// Thấp hơn XP tạo Observation vì "đến xem" dễ hơn "tự phát hiện".
+  static int visitXpFor(String rarity) {
+    final bonus = switch (rarity) {
+      ObservationRarity.uncommon => 2,
+      ObservationRarity.rare => 5,
+      ObservationRarity.veryRare => 10,
+      _ => 0,
+    };
+    return AppConstants.visitBaseXp + bonus;
+  }
+
+  /// Check-in "Đã đến" tại một Observation.
+  ///
+  /// Mỗi (user, observation) chỉ được tính 1 lần: document
+  /// `users/{userId}/visits/{observationId}` được tạo trong CÙNG
+  /// transaction với việc cộng XP nên không thể bấm 2 lần để ăn XP kép.
+  ///
+  /// Trả về `null` nếu user đã check-in Observation này từ trước (không
+  /// cộng gì cả); ngược lại trả về kết quả gồm XP, level và các
+  /// Achievement vừa mở khóa.
+  Future<GamificationResult?> checkInVisit({
+    required String userId,
+    required String observationId,
+    required String rarity,
+  }) async {
+    final xpGain = visitXpFor(rarity);
+    final visitRef = _visitsRef(userId).doc(observationId);
+
+    final stats =
+        await _firestore.runTransaction<Map<String, dynamic>?>((tx) async {
+      // Mọi lệnh đọc phải đứng trước lệnh ghi trong transaction.
+      final visitSnap = await tx.get(visitRef);
+      if (visitSnap.exists) return null;
+      final userSnap = await tx.get(_userRef(userId));
+      final data = userSnap.data() ?? {};
+
+      final currentXp = (data['xp'] as num?)?.toInt() ?? 0;
+      final currentLevel = (data['level'] as num?)?.toInt() ?? 1;
+      final currentVisitCount = (data['visitCount'] as num?)?.toInt() ?? 0;
+
+      final newXp = currentXp + xpGain;
+      final newLevel = levelForXp(newXp);
+      final newVisitCount = currentVisitCount + 1;
+      final now = Timestamp.fromDate(DateTime.now());
+
+      tx.set(visitRef, {
+        'observationId': observationId,
+        'rarity': rarity,
+        'xpAwarded': xpGain,
+        'visitedAt': now,
+      });
+      tx.update(_userRef(userId), {
+        'xp': newXp,
+        'level': newLevel,
+        'visitCount': newVisitCount,
+        'updatedAt': now,
+      });
+
+      return {
+        'xp': newXp,
+        'level': newLevel,
+        'leveledUp': newLevel > currentLevel,
+        'observationCount': (data['observationCount'] as num?)?.toInt() ?? 0,
+        'expeditionCount': (data['expeditionCount'] as num?)?.toInt() ?? 0,
+        'bestRarityFound':
+            data['bestRarityFound'] as String? ?? ObservationRarity.common,
+        'totalDistanceMeters':
+            (data['totalDistanceMeters'] as num?)?.toDouble() ?? 0,
+        'visitCount': newVisitCount,
+      };
+    });
+
+    if (stats == null) return null;
+    return _checkAchievementsAndFinalize(userId, stats, xpGained: xpGain);
   }
 
   /// Cộng XP "trần trụi" — không đi kèm cập nhật counter nào khác
@@ -125,12 +218,14 @@ class GamificationRepository {
   /// soát đúng-sai, thay vì gộp tất cả vào 1 transaction phức tạp).
   Future<GamificationResult> _checkAchievementsAndFinalize(
     String userId,
-    Map<String, dynamic> stats,
-  ) async {
+    Map<String, dynamic> stats, {
+    int xpGained = 0,
+  }) async {
     final baseResult = GamificationResult(
       xp: stats['xp'] as int,
       level: stats['level'] as int,
       leveledUp: stats['leveledUp'] as bool,
+      xpGained: xpGained,
     );
 
     final achievements = await _achievementService.getAchievementsOnce();
@@ -149,6 +244,7 @@ class GamificationRepository {
         expeditionCount: stats['expeditionCount'] as int,
         bestRarityFound: stats['bestRarityFound'] as String,
         totalDistanceMeters: stats['totalDistanceMeters'] as double,
+        visitCount: (stats['visitCount'] as int?) ?? 0,
       );
       if (met) newlyUnlocked.add(achievement);
     }
@@ -187,6 +283,7 @@ class GamificationRepository {
       level: finalResult['level'] as int,
       leveledUp: (finalResult['leveledUp'] as bool) || baseResult.leveledUp,
       newlyUnlocked: newlyUnlocked,
+      xpGained: xpGained + bonusXp,
     );
   }
 }

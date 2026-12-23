@@ -203,7 +203,13 @@ class _DetailContentState extends ConsumerState<_DetailContent> {
                     spacing: 8,
                     runSpacing: 8,
                     children: observation.tags
-                        .map((t) => _TagChip(label: t))
+                        .map((t) => _TagChip(
+                              label: t,
+                              // Encode để tag chứa ký tự đặc biệt (/ ? #)
+                              // không làm hỏng đường dẫn.
+                              onTap: () => context
+                                  .push('/tag/${Uri.encodeComponent(t)}'),
+                            ))
                         .toList(),
                   ),
                 ],
@@ -622,27 +628,37 @@ class _CircleIconButton extends StatelessWidget {
 class _TagChip extends StatelessWidget {
   final String label;
 
-  const _TagChip({required this.label});
+  /// Bấm vào tag để xem các Observation có cùng tag.
+  final VoidCallback onTap;
+
+  const _TagChip({required this.label, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
     final brightness = Theme.of(context).brightness;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-      decoration: BoxDecoration(
-        color: AppColors.accent
-            .withOpacity(brightness == Brightness.dark ? 0.2 : 0.09),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: AppColors.accent.withOpacity(0.22)),
+    final radius = BorderRadius.circular(20);
+    return Material(
+      color: AppColors.accent
+          .withOpacity(brightness == Brightness.dark ? 0.2 : 0.09),
+      shape: RoundedRectangleBorder(
+        borderRadius: radius,
+        side: BorderSide(color: AppColors.accent.withOpacity(0.22)),
       ),
-      child: Text(
-        '#$label',
-        style: TextStyle(
-          fontSize: 12.5,
-          fontWeight: FontWeight.w600,
-          color: brightness == Brightness.dark
-              ? AppColors.accentLight
-              : AppColors.accent,
+      child: InkWell(
+        borderRadius: radius,
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+          child: Text(
+            '#$label',
+            style: TextStyle(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w600,
+              color: brightness == Brightness.dark
+                  ? AppColors.accentLight
+                  : AppColors.accent,
+            ),
+          ),
         ),
       ),
     );
@@ -1254,7 +1270,7 @@ class _MiniFollowButtonState extends ConsumerState<_MiniFollowButton> {
           side: BorderSide(color: AppColors.borderOf(brightness)),
           foregroundColor: AppColors.textSecondaryOf(brightness),
         ),
-        child: const Text('Đang follow', style: TextStyle(fontSize: 12.5)),
+        child: const Text('Đang theo dõi', style: TextStyle(fontSize: 12.5)),
       );
     }
 
@@ -1264,7 +1280,7 @@ class _MiniFollowButtonState extends ConsumerState<_MiniFollowButton> {
         minimumSize: const Size(0, 36),
         padding: const EdgeInsets.symmetric(horizontal: 16),
       ),
-      child: const Text('Follow', style: TextStyle(fontSize: 12.5)),
+      child: const Text('Theo dõi', style: TextStyle(fontSize: 12.5)),
     );
   }
 }

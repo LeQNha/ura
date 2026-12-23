@@ -85,6 +85,9 @@ class ObservationRepository {
   Stream<List<ObservationModel>> watchObservationsByCreator(String creatorId) =>
       _observationService.watchObservationsByCreator(creatorId);
 
+  Stream<List<ObservationModel>> watchObservationsByTag(String tag) =>
+      _observationService.watchObservationsByTag(tag);
+
   Future<void> softDeleteObservation(String id) =>
       _observationService.softDeleteObservation(id);
 

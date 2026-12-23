@@ -13,6 +13,7 @@ import '../../features/home/views/home_shell_page.dart';
 import '../../features/mission/views/missions_page.dart';
 import '../../features/observation/views/create_observation_page.dart';
 import '../../features/observation/views/observation_detail_page.dart';
+import '../../features/observation/views/tag_observations_page.dart';
 import '../../features/profile/views/profile_page.dart';
 import '../../features/ai/views/recommendations_page.dart';
 
@@ -28,6 +29,7 @@ class AppRoutes {
   static const home = '/home';
   static const createObservation = '/create-observation';
   static const observationDetail = '/observation/:id';
+  static const observationsByTag = '/tag/:tag';
   static const achievements = '/achievements';
   static const profile = '/profile/:id';
   static const admin = '/admin';
@@ -104,6 +106,13 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         path: AppRoutes.observationDetail,
         builder: (context, state) => ObservationDetailPage(
           observationId: state.pathParameters['id']!,
+        ),
+      ),
+      GoRoute(
+        path: AppRoutes.observationsByTag,
+        // go_router tự giải mã (decode) tham số đường dẫn.
+        builder: (context, state) => TagObservationsPage(
+          tag: state.pathParameters['tag']!,
         ),
       ),
       GoRoute(

@@ -39,6 +39,22 @@ final isFollowingProvider =
 
 /// Dùng cho Admin Dashboard — lấy TẤT CẢ report (không lọc status
 /// trong query, xem giải thích trong report_service.dart).
+/// Id những người đang theo dõi [userId] (realtime).
+final followerIdsProvider =
+    StreamProvider.family.autoDispose<List<String>, String>((ref, userId) {
+  final authState = ref.watch(authStateChangesProvider);
+  if (authState.valueOrNull == null) return Stream.value(<String>[]);
+  return ref.watch(communityRepositoryProvider).watchFollowerIds(userId);
+});
+
+/// Id những người mà [userId] đang theo dõi (realtime).
+final followingIdsProvider =
+    StreamProvider.family.autoDispose<List<String>, String>((ref, userId) {
+  final authState = ref.watch(authStateChangesProvider);
+  if (authState.valueOrNull == null) return Stream.value(<String>[]);
+  return ref.watch(communityRepositoryProvider).watchFollowingIds(userId);
+});
+
 final allReportsProvider = StreamProvider.autoDispose<List<ReportModel>>((ref) {
   final authState = ref.watch(authStateChangesProvider);
   if (authState.valueOrNull == null) return Stream.value(<ReportModel>[]);

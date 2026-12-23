@@ -65,6 +65,12 @@ class CommunityRepository {
   Future<void> toggleFollow(String currentUserId, String targetUserId) =>
       _followService.toggleFollow(currentUserId, targetUserId);
 
+  Stream<List<String>> watchFollowerIds(String userId) =>
+      _followService.watchFollowerIds(userId);
+
+  Stream<List<String>> watchFollowingIds(String userId) =>
+      _followService.watchFollowingIds(userId);
+
   // ---- Report ----
   Future<void> reportObservation({
     required String observationId,

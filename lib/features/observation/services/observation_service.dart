@@ -67,6 +67,27 @@ class ObservationService {
     });
   }
 
+  /// Các Observation (đang hoạt động) có gắn [tag] — dùng cho trang
+  /// "xem theo tag". [tag] phải ở dạng đã chuẩn hóa như lúc lưu (chữ
+  /// thường, dấu cách thành `_`).
+  ///
+  /// Giống [watchObservationsByCreator]: query chỉ dùng MỘT điều kiện
+  /// `array-contains` (index đơn tự có sẵn), còn lọc `status` và sắp xếp
+  /// theo createdAt làm ở phía client để khỏi phải tạo Composite Index.
+  Stream<List<ObservationModel>> watchObservationsByTag(String tag) {
+    return _observationsRef
+        .where('tags', arrayContains: tag)
+        .snapshots()
+        .map((snap) {
+      final list = snap.docs
+          .map(ObservationModel.fromSnapshot)
+          .where((o) => o.status == ObservationStatus.active)
+          .toList();
+      list.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+      return list;
+    });
+  }
+
   Future<void> updateObservation(
     String id,
     Map<String, dynamic> data,

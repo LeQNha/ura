@@ -10,6 +10,7 @@ import '../../auth/services/user_firestore_service.dart';
 import '../../auth/viewmodels/auth_viewmodel.dart';
 import '../../community/providers/community_providers.dart';
 import '../../community/repositories/community_repository.dart';
+import '../../community/widgets/follow_list_sheet.dart';
 import '../../observation/models/observation_model.dart';
 import '../../observation/repositories/observation_repository.dart';
 import '../../observation/widgets/observation_card.dart';
@@ -201,7 +202,7 @@ class _ProfileView extends ConsumerWidget {
                     ),
                   ],
                   const SizedBox(height: 20),
-                  _StatsCard(profile: profile),
+                  _StatsCard(userId: userId),
                   if (!isOwnProfile) ...[
                     const SizedBox(height: 16),
                     _FollowButton(targetUserId: userId),
@@ -285,14 +286,27 @@ final _profileObservationsProvider = StreamProvider.family
   return repository.watchObservationsByCreator(userId);
 });
 
-class _StatsCard extends StatelessWidget {
-  final UserModel profile;
+class _StatsCard extends ConsumerWidget {
+  final String userId;
 
-  const _StatsCard({required this.profile});
+  const _StatsCard({required this.userId});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final brightness = Theme.of(context).brightness;
+
+    // Cả 3 số đều đếm TRỰC TIẾP từ dữ liệu thật (realtime) thay vì các
+    // bộ đếm lưu sẵn trên document `users` — nên luôn khớp với danh sách
+    // bên dưới và tự cập nhật khi thêm/xóa Observation hay theo dõi.
+    String countOf<T>(AsyncValue<List<T>> a) {
+      final list = a.valueOrNull;
+      return list == null ? '–' : '${list.length}';
+    }
+
+    final observationCount =
+        countOf(ref.watch(_profileObservationsProvider(userId)));
+    final followerCount = countOf(ref.watch(followerIdsProvider(userId)));
+    final followingCount = countOf(ref.watch(followingIdsProvider(userId)));
 
     Widget divider() => Container(
           width: 1,
@@ -311,18 +325,31 @@ class _StatsCard extends StatelessWidget {
       child: Row(
         children: [
           Expanded(
-            child: _StatColumn(
-                value: '${profile.observationCount}', label: 'Ghi nhận'),
+            child: _StatColumn(value: observationCount, label: 'Ghi nhận'),
           ),
           divider(),
           Expanded(
             child: _StatColumn(
-                value: '${profile.followerCount}', label: 'Follower'),
+              value: followerCount,
+              label: 'Người theo dõi',
+              onTap: () => showFollowListSheet(
+                context,
+                userId: userId,
+                initialTab: FollowListTab.followers,
+              ),
+            ),
           ),
           divider(),
           Expanded(
             child: _StatColumn(
-                value: '${profile.followingCount}', label: 'Following'),
+              value: followingCount,
+              label: 'Đang theo dõi',
+              onTap: () => showFollowListSheet(
+                context,
+                userId: userId,
+                initialTab: FollowListTab.following,
+              ),
+            ),
           ),
         ],
       ),
@@ -334,12 +361,15 @@ class _StatColumn extends StatelessWidget {
   final String value;
   final String label;
 
-  const _StatColumn({required this.value, required this.label});
+  /// Khác null → cả cột bấm được (dùng mở danh sách theo dõi).
+  final VoidCallback? onTap;
+
+  const _StatColumn({required this.value, required this.label, this.onTap});
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Column(
+    final column = Column(
       children: [
         Text(
           value,
@@ -351,6 +381,16 @@ class _StatColumn extends StatelessWidget {
         const SizedBox(height: 2),
         Text(label, style: theme.textTheme.labelMedium),
       ],
+    );
+
+    if (onTap == null) return column;
+    return InkWell(
+      borderRadius: BorderRadius.circular(14),
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        child: column,
+      ),
     );
   }
 }

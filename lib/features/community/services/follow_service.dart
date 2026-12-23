@@ -40,47 +40,56 @@ class FollowService {
         .map((doc) => doc.exists);
   }
 
+  /// Danh sách id những người đang theo dõi [userId], mới nhất trước.
+  /// Realtime — số "Người theo dõi" trên profile cũng lấy từ đây.
+  Stream<List<String>> watchFollowerIds(String userId) {
+    return _userRef(userId)
+        .collection('followers')
+        .orderBy('createdAt', descending: true)
+        .snapshots()
+        .map((snap) => snap.docs.map((d) => d.id).toList());
+  }
+
+  /// Danh sách id những người mà [userId] đang theo dõi, mới nhất trước.
+  Stream<List<String>> watchFollowingIds(String userId) {
+    return _userRef(userId)
+        .collection('following')
+        .orderBy('createdAt', descending: true)
+        .snapshots()
+        .map((snap) => snap.docs.map((d) => d.id).toList());
+  }
+
+  /// Theo dõi / bỏ theo dõi.
+  ///
+  /// Chỉ ghi 2 document mà Security Rules cho phép người bấm nút được
+  /// ghi: `users/{tôi}/following/{họ}` và `users/{họ}/followers/{tôi}`.
+  /// KHÔNG còn cập nhật `followerCount`/`followingCount` trên document
+  /// `users` — ghi lên document của NGƯỜI KHÁC bị rules chặn (đó chính
+  /// là lỗi "caller does not have permission"), và bộ đếm lưu sẵn như
+  /// vậy cũng dễ lệch. Số lượng giờ được đếm trực tiếp từ 2 subcollection.
   Future<void> toggleFollow(String currentUserId, String targetUserId) async {
     if (currentUserId == targetUserId) {
-      throw const AppException('Không thể tự follow chính mình.');
+      throw const AppException('Không thể tự theo dõi chính mình.');
     }
+
+    final followingRef = _followingRef(currentUserId, targetUserId);
+    final followerRef = _followerRef(targetUserId, currentUserId);
 
     try {
       await _firestore.runTransaction((tx) async {
-        final followingDoc =
-            await tx.get(_followingRef(currentUserId, targetUserId));
-        final currentUserDoc = await tx.get(_userRef(currentUserId));
-        final targetUserDoc = await tx.get(_userRef(targetUserId));
-
-        final myFollowingCount =
-            (currentUserDoc.data()?['followingCount'] as num?)?.toInt() ?? 0;
-        final targetFollowerCount =
-            (targetUserDoc.data()?['followerCount'] as num?)?.toInt() ?? 0;
+        final followingDoc = await tx.get(followingRef);
 
         if (followingDoc.exists) {
-          tx.delete(_followingRef(currentUserId, targetUserId));
-          tx.delete(_followerRef(targetUserId, currentUserId));
-          tx.update(_userRef(currentUserId), {
-            'followingCount': myFollowingCount > 0 ? myFollowingCount - 1 : 0,
-          });
-          tx.update(_userRef(targetUserId), {
-            'followerCount':
-                targetFollowerCount > 0 ? targetFollowerCount - 1 : 0,
-          });
+          tx.delete(followingRef);
+          tx.delete(followerRef);
         } else {
           final now = Timestamp.fromDate(DateTime.now());
-          tx.set(_followingRef(currentUserId, targetUserId), {'createdAt': now});
-          tx.set(_followerRef(targetUserId, currentUserId), {'createdAt': now});
-          tx.update(_userRef(currentUserId), {
-            'followingCount': myFollowingCount + 1,
-          });
-          tx.update(_userRef(targetUserId), {
-            'followerCount': targetFollowerCount + 1,
-          });
+          tx.set(followingRef, {'createdAt': now});
+          tx.set(followerRef, {'createdAt': now});
         }
       });
     } catch (e) {
-      throw AppException('Không thể cập nhật follow: $e');
+      throw AppException('Không thể cập nhật theo dõi: $e');
     }
   }
 }

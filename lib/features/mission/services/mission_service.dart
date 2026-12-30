@@ -20,8 +20,11 @@ class MissionService {
   }
 
   Future<void> seedDefaultMissions() async {
+    final existing = await _missionsRef.get();
+    final titles = existing.docs.map((d) => d.data()['title']).toSet();
     final batch = _firestore.batch();
     for (final item in DefaultMissions.seed) {
+      if (titles.contains(item['title'])) continue;
       final docRef = _missionsRef.doc();
       batch.set(docRef, item);
     }

@@ -262,7 +262,7 @@ class _InsightChip extends StatelessWidget {
 /// thêm độ phù hợp (%) và các lý do chọn điểm này; với bộ lập dự phòng
 /// thì các phần đó tự ẩn đi.
 class PersonalizedStopTile extends StatelessWidget {
-  final int index;
+  final String label;
   final TripStop stop;
 
   /// Phương tiện đã chọn — quyết định chữ "đi bộ/đi xe máy/đi ô tô" và
@@ -271,7 +271,7 @@ class PersonalizedStopTile extends StatelessWidget {
 
   const PersonalizedStopTile({
     super.key,
-    required this.index,
+    required this.label,
     required this.stop,
     this.transport = TransportMode.walk,
   });
@@ -315,7 +315,7 @@ class PersonalizedStopTile extends StatelessWidget {
             ),
             alignment: Alignment.center,
             child: Text(
-              '$index',
+              label,
               style: const TextStyle(
                 color: Colors.white,
                 fontWeight: FontWeight.w700,

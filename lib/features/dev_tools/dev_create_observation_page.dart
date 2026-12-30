@@ -7,6 +7,7 @@ import '../../core/services/nominatim_service.dart';
 import '../../core/theme/app_colors.dart';
 import '../auth/viewmodels/auth_viewmodel.dart';
 import '../observation/models/category_model.dart';
+import '../gamification/repositories/gamification_repository.dart';
 import '../observation/repositories/observation_repository.dart';
 import '../observation/services/category_service.dart';
 import '../observation/widgets/photo_picker_section.dart';
@@ -19,8 +20,7 @@ import '../observation/widgets/tag_input.dart';
 /// Khác với luồng chính thức (4 bước, lấy GPS thật):
 ///   - Tọa độ lấy từ điểm nhấn giữ, không cần có mặt tại chỗ.
 ///   - Gom ảnh/thông tin vào 1 trang cho nhanh.
-///   - KHÔNG kiểm tra trùng lặp và KHÔNG cộng XP/Achievement (tránh làm
-///     sai lệch số liệu gamification của tài khoản khi nhập dữ liệu mẫu).
+///   - KHÔNG kiểm tra trùng lặp. Có cộng XP/Achievement như luồng thật.
 ///
 /// Vẫn dùng ĐÚNG `ObservationRepository.createObservation` như luồng
 /// thật, nên dữ liệu tạo ra (ảnh Cloudinary, Firestore) giống hệt.
@@ -134,12 +134,20 @@ class _DevCreateObservationPageState
             observedAt: _observedAt,
             rarity: _rarity,
           );
+      try {
+        await ref
+            .read(gamificationRepositoryProvider)
+            .awardXpForObservation(user.id, _rarity);
+      } catch (e) {
+        debugPrint('Không cộng được XP: $e');
+      }
       if (!mounted) return;
       Navigator.of(context).pop(true);
       // Hiện thông báo trên màn Bản đồ phía sau.
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-            content: Text('Đã thêm Observation "${_titleController.text.trim()}".')),
+            content:
+                Text('Đã thêm Observation "${_titleController.text.trim()}".')),
       );
     } catch (e) {
       if (!mounted) return;
@@ -149,7 +157,8 @@ class _DevCreateObservationPageState
   }
 
   void _showMessage(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
   }
 
   @override
@@ -326,8 +335,9 @@ class _DevCreateObservationPageState
                             strokeWidth: 2, color: Colors.white),
                       )
                     : const Icon(Icons.cloud_upload_outlined),
-                label: Text(
-                    _isSubmitting ? 'Đang tải ảnh và lưu...' : 'Thêm Observation'),
+                label: Text(_isSubmitting
+                    ? 'Đang tải ảnh và lưu...'
+                    : 'Thêm Observation'),
               ),
             ),
             const SizedBox(height: 12),

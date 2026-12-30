@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'dart:io';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:geolocator/geolocator.dart';
@@ -271,7 +272,8 @@ class CreateObservationViewModel extends StateNotifier<CreateObservationState> {
         gamificationResult = await ref
             .read(gamificationRepositoryProvider)
             .awardXpForObservation(creator.id, state.rarity);
-      } catch (_) {
+      } catch (e) {
+        debugPrint('Không cộng được XP: $e');
         // Nuốt lỗi có chủ đích — xem docstring ở trên.
       }
 

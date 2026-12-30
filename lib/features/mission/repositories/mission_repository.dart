@@ -22,6 +22,8 @@ class MissionRepository {
     switch (mission.type) {
       case MissionType.quantity:
         return user.observationCount.toDouble();
+      case MissionType.visit:
+        return user.visitCount.toDouble();
       case MissionType.distance:
         return user.totalDistanceMeters;
       case MissionType.category:

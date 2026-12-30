@@ -116,7 +116,7 @@ class TripRoutePreview extends StatelessWidget {
                   point: stopPoints[i],
                   width: 28,
                   height: 28,
-                  child: _NumberedMarker(number: i + 1),
+                  child: _LetterMarker(label: stopLetter(i)),
                 ),
             ]),
           ],
@@ -146,10 +146,10 @@ class _StartMarker extends StatelessWidget {
   }
 }
 
-class _NumberedMarker extends StatelessWidget {
-  final int number;
+class _LetterMarker extends StatelessWidget {
+  final String label;
 
-  const _NumberedMarker({required this.number});
+  const _LetterMarker({required this.label});
 
   @override
   Widget build(BuildContext context) {
@@ -164,7 +164,7 @@ class _NumberedMarker extends StatelessWidget {
       ),
       alignment: Alignment.center,
       child: Text(
-        '$number',
+        label,
         style: const TextStyle(
           color: Colors.white,
           fontWeight: FontWeight.w700,

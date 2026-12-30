@@ -238,6 +238,13 @@ class _PrimaryStepButton extends ConsumerWidget {
                     .gamificationResult;
                 if (result != null) {
                   await showGamificationCelebrations(context, result);
+                } else {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('Đã đăng bài nhưng chưa cộng được XP. '
+                          'Vào trang Thành tựu bấm Đồng bộ để bù.'),
+                    ),
+                  );
                 }
                 if (!context.mounted) return;
                 context.pushReplacement('/observation/$id');

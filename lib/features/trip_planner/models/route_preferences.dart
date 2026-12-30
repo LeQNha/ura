@@ -22,7 +22,7 @@ enum TransportMode {
   ),
   car(
     label: 'Ô tô',
-    speedKmh: 28,
+    speedKmh: 35,
     parkingMinutes: 5,
     googleTravelMode: 'driving',
     legLabel: 'đi ô tô',

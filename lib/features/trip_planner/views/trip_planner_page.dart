@@ -11,6 +11,7 @@ import '../utils/personalized_route_mapper.dart';
 import '../viewmodels/personalized_trip_viewmodel.dart';
 import '../widgets/route_insight_widgets.dart';
 import '../widgets/trip_route_preview.dart';
+import '../models/trip_plan.dart';
 
 /// "45 phút", "1 giờ", "1 giờ 30 phút".
 String _timeLabel(int minutes) {
@@ -389,7 +390,7 @@ class _ResultView extends ConsumerWidget {
           Padding(
             padding: const EdgeInsets.only(bottom: 12),
             child: PersonalizedStopTile(
-              index: i + 1,
+              label: stopLetter(i),
               stop: plan.stops[i],
               transport: transport,
             ),

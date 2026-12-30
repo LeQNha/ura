@@ -56,3 +56,6 @@ class TripPlan {
 
   bool get isEmpty => stops.isEmpty;
 }
+
+/// Nhãn điểm dừng: 0 → A, 1 → B... giống thứ tự trên Google Maps.
+String stopLetter(int index) => String.fromCharCode(65 + index);

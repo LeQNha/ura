@@ -6,8 +6,10 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 class MissionType {
   MissionType._();
 
-  static const String category = 'category'; // "Tạo N Observation thuộc Category X"
+  static const String category =
+      'category'; // "Tạo N Observation thuộc Category X"
   static const String quantity = 'quantity'; // "Tạo N Observation bất kỳ"
+  static const String visit = 'visit'; // "Đến tận nơi N địa điểm"
   static const String distance = 'distance'; // "Đi bộ tổng N mét"
 }
 
@@ -29,7 +31,8 @@ class MissionModel {
   final String type; // xem MissionType
   final String? targetCategoryId; // chỉ dùng khi type == category
   final String? targetCategoryName; // denormalized, chỉ để hiển thị
-  final num targetValue; // số Observation (category/quantity) hoặc mét (distance)
+  final num
+      targetValue; // số Observation (category/quantity) hoặc mét (distance)
   final int rewardXp;
 
   const MissionModel({

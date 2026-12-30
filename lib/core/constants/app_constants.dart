@@ -233,5 +233,21 @@ class DefaultMissions {
       'targetValue': 15,
       'rewardXp': 100,
     },
+    {
+      'title': 'Bước chân khám phá',
+      'description': 'Đến tận nơi 3 địa điểm của người khác',
+      'icon': '👟',
+      'type': 'visit',
+      'targetValue': 3,
+      'rewardXp': 30,
+    },
+    {
+      'title': 'Thợ săn địa điểm',
+      'description': 'Đến tận nơi 15 địa điểm của người khác',
+      'icon': '📍',
+      'type': 'visit',
+      'targetValue': 15,
+      'rewardXp': 100,
+    },
   ];
 }

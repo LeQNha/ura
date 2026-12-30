@@ -3,7 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/state_widgets.dart';
 import '../../auth/viewmodels/auth_viewmodel.dart';
+import '../../mission/services/mission_service.dart';
 import '../models/achievement_model.dart';
+import '../repositories/gamification_repository.dart';
 import '../services/achievement_service.dart';
 import '../widgets/level_progress_card.dart';
 
@@ -16,7 +18,35 @@ class AchievementsPage extends ConsumerWidget {
     final achievementsAsync = ref.watch(achievementsStreamProvider);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Thành tích')),
+      appBar: AppBar(
+        title: const Text('Thành tích'),
+        actions: [
+          IconButton(
+            tooltip: 'Đồng bộ tiến độ',
+            icon: const Icon(Icons.sync),
+            onPressed: () async {
+              final user = userAsync.valueOrNull;
+              if (user == null) return;
+              final messenger = ScaffoldMessenger.of(context);
+              try {
+                await ref
+                    .read(achievementServiceProvider)
+                    .seedDefaultAchievements();
+                await ref.read(missionServiceProvider).seedDefaultMissions();
+                final result = await ref
+                    .read(gamificationRepositoryProvider)
+                    .syncProgress(user.id);
+                messenger.showSnackBar(SnackBar(
+                    content: Text('Đã đồng bộ: +${result.xpGained} XP, '
+                        'mở khóa ${result.newlyUnlocked.length} thành tựu.')));
+              } catch (e) {
+                messenger.showSnackBar(
+                    SnackBar(content: Text('Đồng bộ thất bại: $e')));
+              }
+            },
+          ),
+        ],
+      ),
       body: userAsync.when(
         data: (user) {
           if (user == null) {

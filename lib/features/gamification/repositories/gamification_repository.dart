@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/constants/app_constants.dart';
@@ -180,6 +182,70 @@ class GamificationRepository {
   /// mới. Dùng cho các nguồn thưởng XP rời rạc như Mission reward
   /// (Phase 8) — tái sử dụng đúng logic tính Level (đọc-tính-ghi bằng
   /// Transaction) thay vì viết lại 1 bản riêng ở MissionRepository.
+  /// Đối chiếu lại số liệu với dữ liệu thật: cộng bù XP cho bài đăng /
+  /// check-in chưa được tính, rồi mở khóa Achievement còn thiếu.
+  /// Gọi nhiều lần vẫn an toàn (chỉ bù phần chênh lệch).
+  Future<GamificationResult> syncProgress(String userId) async {
+    final posts = await _firestore
+        .collection(FirestoreCollections.observations)
+        .where('creatorId', isEqualTo: userId)
+        .get();
+    final visits = await _visitsRef(userId).get();
+
+    var bestPosted = ObservationRarity.common;
+    for (final doc in posts.docs) {
+      final rarity = doc.data()['rarity'] as String? ?? bestPosted;
+      if (rarityRank(rarity) > rarityRank(bestPosted)) bestPosted = rarity;
+    }
+
+    var gained = 0;
+    final stats =
+        await _firestore.runTransaction<Map<String, dynamic>>((tx) async {
+      final snap = await tx.get(_userRef(userId));
+      final data = snap.data() ?? {};
+      int read(String key) => (data[key] as num?)?.toInt() ?? 0;
+
+      final oldPosts = read('observationCount');
+      final oldVisits = read('visitCount');
+      final missingPosts = max(0, posts.docs.length - oldPosts);
+      final missingVisits = max(0, visits.docs.length - oldVisits);
+      // Bù mức XP cơ bản (không tính thưởng độ hiếm).
+      gained = missingPosts * 10 + missingVisits * AppConstants.visitBaseXp;
+
+      final oldBest =
+          data['bestRarityFound'] as String? ?? ObservationRarity.common;
+      final best =
+          rarityRank(bestPosted) > rarityRank(oldBest) ? bestPosted : oldBest;
+      final xp = read('xp') + gained;
+      final level = levelForXp(xp);
+      final postCount = oldPosts + missingPosts;
+      final visitCount = oldVisits + missingVisits;
+
+      tx.update(_userRef(userId), {
+        'xp': xp,
+        'level': level,
+        'observationCount': postCount,
+        'visitCount': visitCount,
+        'bestRarityFound': best,
+        'updatedAt': Timestamp.fromDate(DateTime.now()),
+      });
+
+      return {
+        'xp': xp,
+        'level': level,
+        'leveledUp': level > max(1, read('level')),
+        'observationCount': postCount,
+        'expeditionCount': read('expeditionCount'),
+        'bestRarityFound': best,
+        'totalDistanceMeters':
+            (data['totalDistanceMeters'] as num?)?.toDouble() ?? 0.0,
+        'visitCount': visitCount,
+      };
+    });
+
+    return _checkAchievementsAndFinalize(userId, stats, xpGained: gained);
+  }
+
   Future<GamificationResult> awardBonusXp(String userId, int amount) async {
     final result =
         await _firestore.runTransaction<Map<String, dynamic>>((tx) async {
